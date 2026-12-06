@@ -1,0 +1,83 @@
+# One replica only: two servers on one world corrupts it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minecraft
+  namespace: minecraft
+spec:
+  replicas: 1
+  serviceName: minecraft
+  selector:
+    matchLabels:
+      app: minecraft
+  template:
+    metadata:
+      labels:
+        app: minecraft
+    spec:
+      terminationGracePeriodSeconds: 60   # time to save the world on shutdown
+      containers:
+        - name: minecraft
+          # Pinned. 26.x needs Java 25. Bump both deliberately and record in docs/log.md.
+          image: itzg/minecraft-server:2026.11.1-java25
+          ports:
+            - name: minecraft
+              containerPort: 25565
+          env:
+            - { name: EULA, value: "TRUE" }
+            - { name: TYPE, value: PAPER }
+            - { name: VERSION, value: "26.3" }
+            - { name: MEMORY, value: 4G }
+            - { name: USE_AIKAR_FLAGS, value: "true" }
+            - { name: DIFFICULTY, value: normal }
+            - { name: MOTD, value: "Kadin's homelab" }
+            - { name: ENABLE_WHITELIST, value: "TRUE" }
+            - { name: ENFORCE_WHITELIST, value: "TRUE" }
+            # Comma-separated Minecraft usernames. Source of truth for a rebuild.
+            - { name: OPS, value: "kadinvanvalin" }
+            - { name: WHITELIST, value: "kadinvanvalin" }
+            - { name: ENABLE_RCON, value: "TRUE" }
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: minecraft-rcon, key: rcon-password }
+          resources:
+            requests: { cpu: "1", memory: 4Gi }
+            limits: { memory: 5Gi }   # heap 4G + JVM overhead
+          startupProbe:                # first boot downloads Paper + generates the world
+            exec: { command: [mc-health] }
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            exec: { command: [mc-health] }
+            periodSeconds: 30
+          livenessProbe:
+            exec: { command: [mc-health] }
+            periodSeconds: 30
+            failureThreshold: 5
+          volumeMounts:
+            - { name: data, mountPath: /data }
+
+        - name: backup
+          image: itzg/mc-backup:2026.12.1
+          env:
+            - { name: BACKUP_INTERVAL, value: 24h }
+            - { name: INITIAL_DELAY, value: 10m }
+            - { name: PRUNE_BACKUPS_DAYS, value: "7" }
+            - { name: BACKUP_METHOD, value: tar }
+            - { name: SRC_DIR, value: /data }
+            - { name: DEST_DIR, value: /backups }
+            - { name: RCON_HOST, value: localhost }
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: minecraft-rcon, key: rcon-password }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data, readOnly: true }
+            - { name: backups, mountPath: /backups }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: minecraft-data }
+        - name: backups
+          persistentVolumeClaim: { claimName: minecraft-backups }
