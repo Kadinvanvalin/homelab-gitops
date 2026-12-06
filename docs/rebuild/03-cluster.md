@@ -35,12 +35,16 @@ kubectl create namespace argocd
 kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
 kubectl wait -n argocd --for=condition=Available deploy --all --timeout=300s
 kubectl apply -f bootstrap/argo-server-lb.yaml -f bootstrap/argo-ingress.yaml
+# server.insecure is only read at startup — restart so argocd-server serves plain HTTP
+# behind Traefik (otherwise: 502 Bad Gateway)
+kubectl rollout restart -n argocd deploy/argocd-server
 ```
 
 Save the initial admin password into 1Password as `argocd - admin`:
 
 ```bash
-kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+# copies to clipboard: printing it makes zsh append a `%` (no trailing newline) that's easy to copy by mistake
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy
 ```
 
 ## 4. Hand over to GitOps

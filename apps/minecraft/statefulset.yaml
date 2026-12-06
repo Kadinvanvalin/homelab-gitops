@@ -35,7 +35,7 @@ spec:
             - { name: ENFORCE_WHITELIST, value: "TRUE" }
             # Comma-separated Minecraft usernames. Source of truth for a rebuild.
             - { name: OPS, value: "kadinvanvalin" }
-            - { name: WHITELIST, value: "kadinvanvalin" }
+            - { name: WHITELIST, value: "kadinvanvalin,heathexr" }
             - { name: ENABLE_RCON, value: "TRUE" }
             - name: RCON_PASSWORD
               valueFrom:
