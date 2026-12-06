@@ -1,0 +1,6 @@
+- name: Restart k3s
+  ansible.builtin.systemd_service:
+    name: k3s
+    state: restarted
+  # On first run the service doesn't exist yet; the installer starts it.
+  when: k3s_version in (k3s_installed.stdout | default(''))

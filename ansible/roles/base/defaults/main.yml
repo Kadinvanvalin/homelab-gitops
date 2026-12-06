@@ -1,0 +1,29 @@
+admin_user: kadin
+timezone: Etc/UTC
+lan_cidrs: []
+
+base_packages:
+  - curl
+  - htop
+  - vim
+  - open-iscsi      # Longhorn / iSCSI volumes
+  - nfs-common      # NFS volumes
+  - ufw
+  - unattended-upgrades
+  - systemd-timesyncd
+
+# Ports opened to lan_cidrs.
+base_lan_ports:
+  - { port: "22", proto: tcp }       # SSH
+  - { port: "6443", proto: tcp }     # kube API
+  - { port: "80", proto: tcp }       # Traefik (MetalLB IP)
+  - { port: "443", proto: tcp }      # Traefik (MetalLB IP)
+  - { port: "25565", proto: tcp }    # Minecraft (MetalLB IP)
+  - { port: "7946", proto: tcp }     # MetalLB memberlist
+  - { port: "7946", proto: udp }     # MetalLB memberlist
+
+# k3s pod and service networks: must be allowed or in-cluster traffic
+# (DNS, metrics-server -> kubelet, etc.) gets dropped by ufw.
+base_cluster_cidrs:
+  - 10.42.0.0/16
+  - 10.43.0.0/16

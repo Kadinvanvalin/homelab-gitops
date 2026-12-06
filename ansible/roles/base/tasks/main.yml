@@ -1,0 +1,125 @@
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# --- SSH -------------------------------------------------------------------
+
+- name: Install the admin public key (exclusive)
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ admin_ssh_public_key }}"
+    exclusive: true
+    state: present
+
+- name: Harden sshd (key-only, no root)
+  ansible.builtin.copy:
+    # 00- so it wins over 50-cloud-init.conf: sshd keeps the first value it reads.
+    dest: /etc/ssh/sshd_config.d/00-homelab.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (ansible/roles/base)
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      PubkeyAuthentication yes
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart ssh
+
+# --- Firewall --------------------------------------------------------------
+
+- name: Allow LAN ports
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item.0 }}"
+    to_port: "{{ item.1.port }}"
+    proto: "{{ item.1.proto }}"
+  loop: "{{ lan_cidrs | product(base_lan_ports) | list }}"
+  loop_control:
+    label: "{{ item.0 }} -> {{ item.1.port }}/{{ item.1.proto }}"
+
+- name: Allow k3s pod/service networks
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+  loop: "{{ base_cluster_cidrs }}"
+
+- name: Allow routed traffic for k3s pod/service networks
+  community.general.ufw:
+    rule: allow
+    route: true
+    from_ip: "{{ item }}"
+  loop: "{{ base_cluster_cidrs }}"
+
+- name: Allow routed traffic to k3s pod/service networks
+  community.general.ufw:
+    rule: allow
+    route: true
+    to_ip: "{{ item }}"
+  loop: "{{ base_cluster_cidrs }}"
+
+- name: Enable ufw (default deny incoming)
+  community.general.ufw:
+    state: enabled
+    direction: incoming
+    policy: deny
+
+# --- Updates ---------------------------------------------------------------
+
+- name: Enable unattended-upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+- name: Never auto-reboot after upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52homelab-unattended-upgrades
+    mode: "0644"
+    content: |
+      // Managed by Ansible. Reboots happen on my schedule.
+      Unattended-Upgrade::Automatic-Reboot "false";
+
+# --- Time ------------------------------------------------------------------
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Enable NTP (systemd-timesyncd)
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+
+# --- iSCSI -----------------------------------------------------------------
+
+- name: Enable iscsid
+  ansible.builtin.systemd_service:
+    name: iscsid
+    enabled: true
+    state: started
+
+# --- Swap ------------------------------------------------------------------
+
+- name: Turn swap off now
+  ansible.builtin.command: swapoff -a
+  when: ansible_facts.swaptotal_mb | int > 0
+  changed_when: true
+
+- name: Comment out swap in fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#\s]\S*\s+\S+\s+swap\s.*)$'
+    replace: '# \1'
+
+- name: Remove the installer's swap file
+  ansible.builtin.file:
+    path: /swap.img
+    state: absent

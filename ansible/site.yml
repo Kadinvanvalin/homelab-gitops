@@ -1,0 +1,7 @@
+# ansible-playbook -i ansible/inventory.yml ansible/site.yml --ask-become-pass
+- name: Configure the homelab host
+  hosts: all
+  become: true
+  roles:
+    - base
+    - k3s

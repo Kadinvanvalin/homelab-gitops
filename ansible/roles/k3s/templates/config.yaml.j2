@@ -1,0 +1,8 @@
+# Managed by Ansible (ansible/roles/k3s). Edit here, then re-run the playbook.
+write-kubeconfig-mode: "0600"
+node-ip: {{ node_ip }}
+tls-san:
+  - {{ node_ip }}
+  - {{ inventory_hostname }}
+disable:
+  - servicelb   # MetalLB replaces it

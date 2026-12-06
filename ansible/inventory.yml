@@ -1,0 +1,24 @@
+all:
+  hosts:
+    optiplex:
+      # No ansible_host: the name "optiplex" resolves through ~/.ssh/config, which
+      # points at 10.10.10.228 and the 1Password agent key (see docs/secrets.md).
+      ansible_user: kadin
+      ansible_python_interpreter: /usr/bin/python3
+
+      node_ip: 10.10.10.228
+
+  vars:
+    # --- base ---
+    admin_user: kadin
+    # Public key isn't secret; read it from 1Password so there's one source of truth.
+    admin_ssh_public_key: "{{ lookup('ansible.builtin.pipe', 'op read \"op://Homelab/optiplex - ssh key/public key\"') }}"
+    timezone: Etc/UTC   # change to your zone, e.g. America/Chicago
+    lan_cidrs:
+      - 10.10.10.0/24   # servers
+      - 10.10.20.0/24   # laptop / clients (different VLAN; firewall must allow it)
+      # Add the UniFi VPN client subnet here so friends can reach Minecraft.
+
+    # --- k3s ---
+    # Pinned on purpose. Bump deliberately: https://update.k3s.io/v1-release/channels
+    k3s_version: v1.37.3+k3s1
