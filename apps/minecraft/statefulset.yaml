@@ -35,9 +35,11 @@ spec:
             - { name: ENFORCE_WHITELIST, value: "TRUE" }
             # Comma-separated Minecraft Java usernames or UUIDs. Source of truth for a rebuild.
             # Names are resolved via Playerdb at startup; an unknown name crashes the pod.
-            # KADINVANVALIN is listed by UUID (b58305ce-...) because Playerdb cached it as invalid.
-            - { name: OPS, value: "b58305ce-77e4-40cf-a92a-0a9ccf140e27" }
-            - { name: WHITELIST, value: "b58305ce-77e4-40cf-a92a-0a9ccf140e27,heathexr,devknight26" }
+            # No OPS for now — run admin commands with `rcon-cli` (see docs/operations/minecraft.md).
+            - { name: WHITELIST, value: "heathexr,devknight26" }
+            # Make whitelist.json / ops.json match the lists above exactly (removals stick).
+            - { name: EXISTING_WHITELIST_FILE, value: SYNCHRONIZE }
+            - { name: EXISTING_OPS_FILE, value: SYNCHRONIZE }
             - { name: ENABLE_RCON, value: "TRUE" }
             - name: RCON_PASSWORD
               valueFrom:
