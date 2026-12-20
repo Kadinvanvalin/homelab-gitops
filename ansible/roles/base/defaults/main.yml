@@ -1,6 +1,8 @@
 admin_user: kadin
 timezone: Etc/UTC
 lan_cidrs: []
+# Subnets that may reach Minecraft (25565/tcp) and nothing else, e.g. the VPN.
+minecraft_cidrs: []
 
 base_packages:
   - curl
